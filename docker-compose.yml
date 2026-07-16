@@ -1,0 +1,29 @@
+# Sahayak AI — local / single-host deployment
+#
+#   docker compose up --build
+#
+# Requires a .env file in this directory (copy .env.example → .env and fill in
+# GROQ_API_KEY, plus Twilio vars if you use WhatsApp).
+services:
+  sahayak:
+    build: .
+    image: sahayak-ai:latest
+    container_name: sahayak-ai
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      # Disable uvicorn auto-reload in the container
+      - APP_ENV=production
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import sys, urllib.request; sys.exit(0 if urllib.request.urlopen('http://localhost:8000/health').status == 200 else 1)"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s

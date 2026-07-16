@@ -1,0 +1,33 @@
+# Virtual environments
+venv/
+.venv/
+
+# Python caches
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Secrets — injected at runtime, never baked into the image
+.env
+
+# Git
+.git/
+.gitignore
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Docs / meta (not needed at runtime)
+README.md
+*.log
+
+# NOTE: vector_store/ is intentionally NOT ignored — the prebuilt
+# documents.json + embeddings.npy are baked into the image so the
+# container starts with data ready and no ingestion step.

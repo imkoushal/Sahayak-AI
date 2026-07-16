@@ -1,0 +1,797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sahayak AI — Voice-First Government Scheme Navigator</title>
+    <meta name="description" content="Speak in your language. Discover government schemes you qualify for. Powered by AI.">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        /* ── Reset & Base ──────────────────────────────────── */
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        :root {
+            --bg-primary: #0a0e1a;
+            --bg-card: rgba(255, 255, 255, 0.04);
+            --bg-card-hover: rgba(255, 255, 255, 0.07);
+            --accent: #6366f1;
+            --accent-glow: rgba(99, 102, 241, 0.4);
+            --accent-secondary: #06b6d4;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --border: rgba(255, 255, 255, 0.08);
+            --radius: 16px;
+            --font-body: 'Inter', -apple-system, sans-serif;
+            --font-display: 'Outfit', sans-serif;
+        }
+
+        body {
+            font-family: var(--font-body);
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* ── Ambient Background ────────────────────────────── */
+        body::before {
+            content: '';
+            position: fixed;
+            top: -50%;
+            left: -50%;
+            width: 200%;
+            height: 200%;
+            background: radial-gradient(ellipse at 20% 50%, rgba(99, 102, 241, 0.08) 0%, transparent 50%),
+                        radial-gradient(ellipse at 80% 20%, rgba(6, 182, 212, 0.06) 0%, transparent 50%),
+                        radial-gradient(ellipse at 50% 80%, rgba(139, 92, 246, 0.05) 0%, transparent 50%);
+            z-index: 0;
+            animation: ambientDrift 20s ease-in-out infinite alternate;
+        }
+
+        @keyframes ambientDrift {
+            0% { transform: translate(0, 0) rotate(0deg); }
+            100% { transform: translate(-2%, 1%) rotate(2deg); }
+        }
+
+        /* ── Layout ────────────────────────────────────────── */
+        .app {
+            position: relative;
+            z-index: 1;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 2rem 1.5rem;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ── Header ────────────────────────────────────────── */
+        .header {
+            text-align: center;
+            padding: 2rem 0 1.5rem;
+        }
+
+        .logo {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.75rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .logo-icon {
+            width: 48px;
+            height: 48px;
+            background: linear-gradient(135deg, var(--accent), var(--accent-secondary));
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            box-shadow: 0 4px 20px var(--accent-glow);
+        }
+
+        .logo-text {
+            font-family: var(--font-display);
+            font-size: 1.75rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, var(--text-primary) 0%, var(--accent-secondary) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .tagline {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+            font-weight: 400;
+            letter-spacing: 0.02em;
+        }
+
+        .lang-badge {
+            display: inline-block;
+            margin-top: 0.75rem;
+            padding: 0.35rem 1rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 100px;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        /* ── Mic Button ────────────────────────────────────── */
+        .mic-section {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 1.5rem;
+            padding: 2rem 0;
+        }
+
+        .mic-container {
+            position: relative;
+            width: 160px;
+            height: 160px;
+        }
+
+        /* Pulse rings */
+        .mic-pulse {
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            border: 2px solid var(--accent);
+            opacity: 0;
+            animation: none;
+        }
+
+        .recording .mic-pulse:nth-child(1) { animation: pulse 2s ease-out infinite; }
+        .recording .mic-pulse:nth-child(2) { animation: pulse 2s ease-out infinite 0.5s; }
+        .recording .mic-pulse:nth-child(3) { animation: pulse 2s ease-out infinite 1s; }
+
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 0.6; }
+            100% { transform: scale(2.2); opacity: 0; }
+        }
+
+        .mic-btn {
+            position: absolute;
+            inset: 20px;
+            border-radius: 50%;
+            border: none;
+            cursor: pointer;
+            background: linear-gradient(145deg, var(--accent), #4f46e5);
+            color: white;
+            font-size: 2.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 8px 40px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.15);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 2;
+        }
+
+        .mic-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 12px 50px var(--accent-glow), inset 0 1px 0 rgba(255,255,255,0.2);
+        }
+
+        .mic-btn:active { transform: scale(0.97); }
+
+        .recording .mic-btn {
+            background: linear-gradient(145deg, var(--danger), #dc2626);
+            box-shadow: 0 8px 40px rgba(239, 68, 68, 0.4);
+            animation: micGlow 1.5s ease-in-out infinite alternate;
+        }
+
+        @keyframes micGlow {
+            0% { box-shadow: 0 8px 30px rgba(239, 68, 68, 0.3); }
+            100% { box-shadow: 0 12px 50px rgba(239, 68, 68, 0.6); }
+        }
+
+        .thinking .mic-btn {
+            background: linear-gradient(145deg, var(--warning), #d97706);
+            box-shadow: 0 8px 40px rgba(245, 158, 11, 0.3);
+            cursor: wait;
+        }
+
+        .speaking .mic-btn {
+            background: linear-gradient(145deg, var(--success), #059669);
+            box-shadow: 0 8px 40px rgba(16, 185, 129, 0.3);
+        }
+
+        /* ── Status ────────────────────────────────────────── */
+        .status {
+            text-align: center;
+        }
+
+        .status-label {
+            font-size: 1rem;
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+            min-height: 1.5rem;
+        }
+
+        .status-hint {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            min-height: 1.25rem;
+        }
+
+        .status-label.recording-text { color: var(--danger); }
+        .status-label.thinking-text { color: var(--warning); }
+        .status-label.speaking-text { color: var(--success); }
+
+        /* ── Transcript Cards ──────────────────────────────── */
+        .transcript-area {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            padding-bottom: 2rem;
+        }
+
+        .transcript-card {
+            background: var(--bg-card);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 1.25rem;
+            animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .card-label {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--text-muted);
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .card-label .dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+        }
+
+        .card-label .dot.user { background: var(--accent); }
+        .card-label .dot.ai { background: var(--success); }
+
+        .card-text {
+            font-size: 0.92rem;
+            line-height: 1.7;
+            color: var(--text-secondary);
+        }
+
+        .card-text.ai-answer {
+            color: var(--text-primary);
+        }
+
+        .schemes-list {
+            margin-top: 0.75rem;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+        }
+
+        .scheme-tag {
+            padding: 0.25rem 0.65rem;
+            background: rgba(99, 102, 241, 0.12);
+            border: 1px solid rgba(99, 102, 241, 0.2);
+            border-radius: 100px;
+            font-size: 0.72rem;
+            color: var(--accent);
+            font-weight: 500;
+        }
+
+        /* ── Waveform Visualizer ───────────────────────────── */
+        .waveform {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 3px;
+            height: 40px;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .recording .waveform { opacity: 1; }
+
+        .wave-bar {
+            width: 4px;
+            height: 8px;
+            background: var(--danger);
+            border-radius: 4px;
+            transition: height 0.1s;
+        }
+
+        .recording .wave-bar { animation: waveAnim 0.6s ease-in-out infinite alternate; }
+        .wave-bar:nth-child(1) { animation-delay: 0s; }
+        .wave-bar:nth-child(2) { animation-delay: 0.1s; }
+        .wave-bar:nth-child(3) { animation-delay: 0.2s; }
+        .wave-bar:nth-child(4) { animation-delay: 0.15s; }
+        .wave-bar:nth-child(5) { animation-delay: 0.05s; }
+        .wave-bar:nth-child(6) { animation-delay: 0.25s; }
+        .wave-bar:nth-child(7) { animation-delay: 0.12s; }
+        .wave-bar:nth-child(8) { animation-delay: 0.08s; }
+
+        @keyframes waveAnim {
+            0% { height: 6px; }
+            100% { height: 35px; }
+        }
+
+        /* ── Footer ────────────────────────────────────────── */
+        .footer {
+            text-align: center;
+            padding: 1rem 0;
+            color: var(--text-muted);
+            font-size: 0.75rem;
+            border-top: 1px solid var(--border);
+        }
+
+        /* ── Responsive ────────────────────────────────────── */
+        @media (max-width: 600px) {
+            .app { padding: 1rem; }
+            .logo-text { font-size: 1.4rem; }
+            .mic-container { width: 140px; height: 140px; }
+        }
+
+        /* ── Loading dots ──────────────────────────────────── */
+        .loading-dots span {
+            animation: blink 1.4s infinite both;
+            font-size: 1.5rem;
+        }
+        .loading-dots span:nth-child(2) { animation-delay: 0.2s; }
+        .loading-dots span:nth-child(3) { animation-delay: 0.4s; }
+        @keyframes blink {
+            0%, 80%, 100% { opacity: 0.2; }
+            40% { opacity: 1; }
+        }
+
+        /* ── Text Input ────────────────────────────────────── */
+        .text-input-section {
+            width: 100%;
+            margin-bottom: 1.5rem;
+        }
+
+        .input-row {
+            display: flex;
+            gap: 0.5rem;
+            align-items: stretch;
+        }
+
+        .text-input {
+            flex: 1;
+            padding: 0.85rem 1rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            color: var(--text-primary);
+            font-family: var(--font-body);
+            font-size: 0.9rem;
+            outline: none;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .text-input:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+        }
+
+        .text-input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .lang-select {
+            padding: 0.6rem 0.75rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            color: var(--text-primary);
+            font-family: var(--font-body);
+            font-size: 0.8rem;
+            cursor: pointer;
+            outline: none;
+            min-width: 90px;
+        }
+
+        .lang-select option {
+            background: #1a1f2e;
+        }
+
+        .send-btn {
+            padding: 0.6rem 1.25rem;
+            background: linear-gradient(145deg, var(--accent), #4f46e5);
+            border: none;
+            border-radius: 12px;
+            color: white;
+            font-weight: 600;
+            font-size: 0.9rem;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .send-btn:hover {
+            transform: scale(1.03);
+            box-shadow: 0 4px 20px var(--accent-glow);
+        }
+
+        .send-btn:disabled {
+            opacity: 0.5;
+            cursor: wait;
+        }
+
+        .or-divider {
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 0.8rem;
+            margin: 0.75rem 0;
+            letter-spacing: 0.1em;
+        }
+
+        .lang-detected-badge {
+            display: inline-block;
+            padding: 0.2rem 0.6rem;
+            border-radius: 6px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            margin-left: 0.5rem;
+        }
+
+        .lang-detected-badge.hi { background: rgba(255, 152, 0, 0.15); color: #ff9800; }
+        .lang-detected-badge.bn { background: rgba(76, 175, 80, 0.15); color: #4caf50; }
+        .lang-detected-badge.ta { background: rgba(244, 67, 54, 0.15); color: #f44336; }
+        .lang-detected-badge.te { background: rgba(156, 39, 176, 0.15); color: #9c27b0; }
+        .lang-detected-badge.en { background: rgba(33, 150, 243, 0.15); color: #2196f3; }
+        .lang-detected-badge.mr { background: rgba(233, 30, 99, 0.15); color: #e91e63; }
+        .lang-detected-badge.default { background: rgba(158, 158, 158, 0.15); color: #9e9e9e; }
+    </style>
+</head>
+<body>
+    <div class="app">
+        <!-- Header -->
+        <header class="header">
+            <div class="logo">
+                <div class="logo-icon">🇮🇳</div>
+                <span class="logo-text">Sahayak AI</span>
+            </div>
+            <p class="tagline">Voice-First Government Scheme Navigator</p>
+            <span class="lang-badge">🎤 Speak in English, Hindi, or your regional language</span>
+        </header>
+
+        <!-- Mic Section -->
+        <section class="mic-section" id="micSection">
+            <div class="mic-container" id="micContainer">
+                <div class="mic-pulse"></div>
+                <div class="mic-pulse"></div>
+                <div class="mic-pulse"></div>
+                <button class="mic-btn" id="micBtn" onclick="toggleRecording()" aria-label="Record voice">
+                    🎤
+                </button>
+            </div>
+
+            <!-- Waveform -->
+            <div class="waveform">
+                <div class="wave-bar"></div><div class="wave-bar"></div>
+                <div class="wave-bar"></div><div class="wave-bar"></div>
+                <div class="wave-bar"></div><div class="wave-bar"></div>
+                <div class="wave-bar"></div><div class="wave-bar"></div>
+            </div>
+
+            <!-- Status -->
+            <div class="status">
+                <div class="status-label" id="statusLabel">Tap the mic and ask your question</div>
+                <div class="status-hint" id="statusHint">e.g. "I am a farmer, my crop failed due to rain"</div>
+            </div>
+        </section>
+
+        <!-- Text Input Section -->
+        <section class="text-input-section">
+            <div class="input-row">
+                <input type="text" class="text-input" id="textInput"
+                       placeholder="Or type your question here..."
+                       onkeydown="if(event.key==='Enter') sendText()">
+                <select class="lang-select" id="langSelect">
+                    <option value="en">🇬🇧 EN</option>
+                    <option value="hi">🇮🇳 हिंदी</option>
+                    <option value="bn">🇮🇳 বাংলা</option>
+                    <option value="ta">🇮🇳 தமிழ்</option>
+                    <option value="te">🇮🇳 తెలుగు</option>
+                    <option value="mr">🇮🇳 मराठी</option>
+                    <option value="gu">🇮🇳 ગુજ</option>
+                    <option value="pa">🇮🇳 ਪੰਜ</option>
+                </select>
+                <button class="send-btn" id="sendBtn" onclick="sendText()">Send</button>
+            </div>
+            <div class="or-divider">— OR USE MIC ABOVE —</div>
+        </section>
+
+        <!-- Transcripts -->
+        <section class="transcript-area" id="transcriptArea"></section>
+
+        <!-- Footer -->
+        <footer class="footer">
+            Sahayak AI &mdash; Built by Koushal Kishor Ray &middot; Powered by Groq + Llama 3
+        </footer>
+    </div>
+
+    <script>
+        // ── State ────────────────────────────────────────────
+        let mediaRecorder = null;
+        let audioChunks = [];
+        let isRecording = false;
+        let currentState = 'idle'; // idle | recording | thinking | speaking
+
+        const micSection = document.getElementById('micSection');
+        const micContainer = document.getElementById('micContainer');
+        const micBtn = document.getElementById('micBtn');
+        const statusLabel = document.getElementById('statusLabel');
+        const statusHint = document.getElementById('statusHint');
+        const transcriptArea = document.getElementById('transcriptArea');
+        const textInput = document.getElementById('textInput');
+        const langSelect = document.getElementById('langSelect');
+        const sendBtn = document.getElementById('sendBtn');
+
+        // Language display names
+        const LANG_NAMES = {
+            'en': 'English', 'hi': 'Hindi', 'bn': 'Bengali', 'ta': 'Tamil',
+            'te': 'Telugu', 'mr': 'Marathi', 'gu': 'Gujarati', 'kn': 'Kannada',
+            'ml': 'Malayalam', 'pa': 'Punjabi', 'ur': 'Urdu', 'or': 'Odia'
+        };
+
+        // ── State Machine ────────────────────────────────────
+        function setState(state) {
+            currentState = state;
+            micSection.className = 'mic-section ' + state;
+
+            switch (state) {
+                case 'idle':
+                    micBtn.innerHTML = '🎤';
+                    statusLabel.className = 'status-label';
+                    statusLabel.textContent = 'Tap the mic and ask your question';
+                    statusHint.textContent = 'Speak in English, Hindi, Bengali, Tamil, or any Indian language';
+                    sendBtn.disabled = false;
+                    break;
+                case 'recording':
+                    micBtn.innerHTML = '⏹';
+                    statusLabel.className = 'status-label recording-text';
+                    statusLabel.textContent = '● Listening...';
+                    statusHint.textContent = 'Tap again to stop recording';
+                    break;
+                case 'thinking':
+                    micBtn.innerHTML = '⏳';
+                    statusLabel.className = 'status-label thinking-text';
+                    statusLabel.innerHTML = 'Processing <span class="loading-dots"><span>.</span><span>.</span><span>.</span></span>';
+                    statusHint.textContent = 'Finding matching government schemes';
+                    sendBtn.disabled = true;
+                    break;
+                case 'speaking':
+                    micBtn.innerHTML = '🔊';
+                    statusLabel.className = 'status-label speaking-text';
+                    statusLabel.textContent = '🔊 Speaking answer...';
+                    statusHint.textContent = 'Tap mic to stop or ask a follow-up';
+                    sendBtn.disabled = false;
+                    break;
+            }
+        }
+
+        // ── Recording ────────────────────────────────────────
+        async function toggleRecording() {
+            if (currentState === 'thinking') return;
+
+            if (currentState === 'speaking') {
+                window.speechSynthesis.cancel();
+                setState('idle');
+                return;
+            }
+
+            if (isRecording) {
+                stopRecording();
+            } else {
+                await startRecording();
+            }
+        }
+
+        async function startRecording() {
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                mediaRecorder = new MediaRecorder(stream, { mimeType: 'audio/webm;codecs=opus' });
+                audioChunks = [];
+
+                mediaRecorder.ondataavailable = (e) => {
+                    if (e.data.size > 0) audioChunks.push(e.data);
+                };
+
+                mediaRecorder.onstop = async () => {
+                    stream.getTracks().forEach(t => t.stop());
+                    const blob = new Blob(audioChunks, { type: 'audio/webm' });
+                    await sendAudio(blob);
+                };
+
+                mediaRecorder.start();
+                isRecording = true;
+                setState('recording');
+            } catch (err) {
+                console.error('Mic access error:', err);
+                statusLabel.textContent = '⚠ Microphone access denied';
+                statusHint.textContent = 'Please allow microphone access and try again';
+            }
+        }
+
+        function stopRecording() {
+            if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+                mediaRecorder.stop();
+            }
+            isRecording = false;
+            setState('thinking');
+        }
+
+        // ── Send Audio ───────────────────────────────────────
+        async function sendAudio(blob) {
+            const formData = new FormData();
+            formData.append('audio', blob, 'recording.webm');
+
+            try {
+                const response = await fetch('/voice-chat-json', {
+                    method: 'POST',
+                    body: formData,
+                });
+
+                if (!response.ok) {
+                    const err = await response.json();
+                    throw new Error(err.detail || 'Server error');
+                }
+
+                const data = await response.json();
+                showTranscript(data);
+                speakAnswer(data.answer, data.language);
+            } catch (err) {
+                console.error('API error:', err);
+                setState('idle');
+                statusLabel.textContent = '⚠ ' + (err.message || 'Something went wrong');
+                statusHint.textContent = 'Please try again';
+            }
+        }
+
+        // ── Send Text ────────────────────────────────────────
+        async function sendText() {
+            const query = textInput.value.trim();
+            if (!query || currentState === 'thinking') return;
+
+            const lang = langSelect.value;
+            setState('thinking');
+
+            try {
+                const response = await fetch('/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ query, language: lang }),
+                });
+
+                if (!response.ok) {
+                    const err = await response.json();
+                    throw new Error(err.detail || 'Server error');
+                }
+
+                const data = await response.json();
+                showTranscript({
+                    input_text: query,
+                    language: lang,
+                    answer: data.answer,
+                    matched_schemes: data.matched_schemes,
+                });
+                speakAnswer(data.answer, lang);
+                textInput.value = '';
+            } catch (err) {
+                console.error('API error:', err);
+                setState('idle');
+                statusLabel.textContent = '⚠ ' + (err.message || 'Something went wrong');
+                statusHint.textContent = 'Please try again';
+            }
+        }
+
+        // ── Display Transcript ───────────────────────────────
+        function showTranscript(data) {
+            transcriptArea.innerHTML = '';
+
+            const langCode = (data.language || 'en').toLowerCase();
+            const langName = LANG_NAMES[langCode] || langCode.toUpperCase();
+            const badgeClass = ['en','hi','bn','ta','te','mr'].includes(langCode) ? langCode : 'default';
+
+            // User input card
+            const userCard = document.createElement('div');
+            userCard.className = 'transcript-card';
+            userCard.innerHTML = `
+                <div class="card-label">
+                    <span class="dot user"></span> YOUR QUESTION
+                    <span class="lang-detected-badge ${badgeClass}">${langName}</span>
+                </div>
+                <div class="card-text">${escapeHtml(data.input_text)}</div>
+            `;
+            transcriptArea.appendChild(userCard);
+
+            // AI answer card
+            const aiCard = document.createElement('div');
+            aiCard.className = 'transcript-card';
+
+            let schemesHtml = '';
+            if (data.matched_schemes && data.matched_schemes.length > 0) {
+                schemesHtml = '<div class="schemes-list">' +
+                    data.matched_schemes.map(s => `<span class="scheme-tag">${escapeHtml(s)}</span>`).join('') +
+                    '</div>';
+            }
+
+            aiCard.innerHTML = `
+                <div class="card-label">
+                    <span class="dot ai"></span> SAHAYAK AI
+                    <span class="lang-detected-badge ${badgeClass}">↪ ${langName}</span>
+                </div>
+                <div class="card-text ai-answer">${formatAnswer(data.answer)}</div>
+                ${schemesHtml}
+            `;
+            transcriptArea.appendChild(aiCard);
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        function formatAnswer(text) {
+            return escapeHtml(text)
+                .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\n\n/g, '<br><br>')
+                .replace(/\n\*/g, '<br>•')
+                .replace(/\n/g, '<br>');
+        }
+
+        // ── Text-to-Speech (Browser Native) ──────────────────
+        function speakAnswer(text, language) {
+            if (!('speechSynthesis' in window)) {
+                setState('idle');
+                return;
+            }
+
+            setState('speaking');
+
+            const cleanText = text
+                .replace(/\*\*/g, '')
+                .replace(/\*/g, '')
+                .replace(/https?:\/\/[^\s]+/g, '')
+                .replace(/[#_]/g, '');
+
+            const utterance = new SpeechSynthesisUtterance(cleanText);
+
+            const langMap = {
+                'hi': 'hi-IN', 'en': 'en-IN', 'bn': 'bn-IN', 'ta': 'ta-IN',
+                'te': 'te-IN', 'mr': 'mr-IN', 'gu': 'gu-IN', 'kn': 'kn-IN',
+                'ml': 'ml-IN', 'pa': 'pa-IN', 'ur': 'ur-IN'
+            };
+            utterance.lang = langMap[language] || 'en-IN';
+            utterance.rate = 0.9;
+            utterance.pitch = 1.0;
+
+            utterance.onend = () => setState('idle');
+            utterance.onerror = () => setState('idle');
+
+            window.speechSynthesis.speak(utterance);
+        }
+    </script>
+</body>
+</html>

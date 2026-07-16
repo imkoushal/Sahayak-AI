@@ -1,0 +1,9 @@
+fastapi
+uvicorn[standard]
+groq
+python-dotenv
+pydantic>=2.13.0
+sentence-transformers
+numpy
+gTTS
+python-multipart

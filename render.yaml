@@ -1,0 +1,36 @@
+# Render Blueprint — https://render.com/docs/blueprint-spec
+#
+# Deploy:
+#   1. Push this repo to GitHub.
+#   2. Render Dashboard → New → Blueprint → pick the repo.
+#   3. Set the secret env vars (marked sync:false below) in the dashboard.
+#
+# Builds the Dockerfile, which bakes in the embedding model + vector store.
+services:
+  - type: web
+    name: sahayak-ai
+    runtime: docker
+    plan: free              # 512 MB RAM — see the RAM note in README before relying on this
+    region: singapore       # closest Render region to India
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      # ── Secrets: set these in the Render dashboard (never committed) ──
+      - key: GROQ_API_KEY
+        sync: false
+      - key: TWILIO_ACCOUNT_SID
+        sync: false
+      - key: TWILIO_AUTH_TOKEN
+        sync: false
+      - key: TWILIO_WHATSAPP_NUMBER
+        sync: false
+      # Public URL Render assigns — set after first deploy for WhatsApp signature checks
+      - key: PUBLIC_BASE_URL
+        sync: false
+      # ── Non-secret config ──
+      - key: APP_ENV
+        value: production
+      - key: TWILIO_VALIDATE_SIGNATURE
+        value: "false"

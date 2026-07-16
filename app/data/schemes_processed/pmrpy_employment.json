@@ -1,0 +1,9 @@
+{
+  "name": "Pradhan Mantri Rojgar Protsahan Yojana (PMRPY)",
+  "category": "Employment / Employer Incentive",
+  "eligibility": "1. Employers registered with EPFO (Employees' Provident Fund Organisation).\n2. New employees earning wages up to Rs. 15,000 per month.\n3. The new employee must have a Universal Account Number (UAN) and Aadhaar.\n4. Government pays the employer's full EPF contribution (12%) and EPS contribution for new employees for 3 years.\n5. This reduces the cost of hiring for employers and encourages job creation.\n6. Employees benefit from formal employment with PF and pension.\n7. All sectors are eligible.",
+  "documents_needed": "For employers:\n1. EPFO establishment registration number.\n2. PAN and TAN of the establishment.\n3. Bank account details.\n\nFor employees:\n1. Aadhaar card.\n2. UAN number.\n3. Bank account details.",
+  "process": "1. Employers register on the EPFO portal at https://www.epfindia.gov.in.\n2. Add new employees to the EPFO system with Aadhaar-verified UAN.\n3. File monthly ECR (Electronic Challan cum Return) with employee details.\n4. The government contribution is automatically credited.\n5. Employees can track their PF balance via the UMANG app or EPFO portal.\n6. For queries: EPFO helpline 1800-118-005.",
+  "link": "https://www.epfindia.gov.in",
+  "state": "Central"
+}
