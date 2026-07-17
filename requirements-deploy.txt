@@ -1,0 +1,20 @@
+# Sahayak AI — deployment dependencies (slim / low-RAM image)
+#
+# Used by the Dockerfile instead of requirements.txt. Swaps the
+# torch + sentence-transformers stack (~1.5GB installed, ~800MB+ RAM
+# at runtime) for onnxruntime + tokenizers running the int8-quantized
+# ONNX export of the same embedding model (~⅓ the RAM) so the app
+# fits Render's 512MB free tier. Pair with EMBEDDING_BACKEND=onnx.
+fastapi
+uvicorn[standard]
+groq
+python-dotenv
+pydantic>=2.13.0
+numpy
+gTTS
+python-multipart
+# WhatsApp webhook signature validation (app/routers/whatsapp.py)
+twilio
+onnxruntime
+tokenizers
+huggingface_hub

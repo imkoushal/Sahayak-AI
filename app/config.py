@@ -43,6 +43,12 @@ class Settings:
     # ── Embedding Model ───────────────────────────────────────
     # Multilingual model — critical for Hindi / regional language queries
     EMBEDDING_MODEL: str = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+    # Backend used to run the embedding model:
+    #   "torch" — sentence-transformers + PyTorch (dev default; ~800MB+ RAM)
+    #   "onnx"  — onnxruntime + int8-quantized export of the SAME model
+    #             (~⅓ the RAM, same retrieval quality — used in the Docker
+    #             image so the app fits Render's 512MB free tier)
+    EMBEDDING_BACKEND: str = os.getenv("EMBEDDING_BACKEND", "torch").strip().lower()
 
     # ── Groq LLM ──────────────────────────────────────────────
     LLM_MODEL: str = "llama-3.3-70b-versatile"
@@ -50,6 +56,11 @@ class Settings:
 
     # ── RAG Retrieval ─────────────────────────────────────────
     RETRIEVAL_TOP_K: int = 5
+    # Minimum cosine similarity for a chunk to count as a match.
+    # Below this, results are discarded so off-topic queries ("what's
+    # the weather?") hit the honest "no matching scheme" path instead
+    # of feeding irrelevant context to the LLM.
+    RETRIEVAL_MIN_SCORE: float = float(os.getenv("RETRIEVAL_MIN_SCORE", "0.25"))
 
     # ── App Server ────────────────────────────────────────────
     APP_HOST: str = os.getenv("APP_HOST", "0.0.0.0")

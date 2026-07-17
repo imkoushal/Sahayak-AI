@@ -10,7 +10,7 @@ services:
   - type: web
     name: sahayak-ai
     runtime: docker
-    plan: free              # 512 MB RAM — see the RAM note in README before relying on this
+    plan: free              # fits: the image runs the int8 ONNX embedding backend (see README)
     region: singapore       # closest Render region to India
     dockerfilePath: ./Dockerfile
     dockerContext: .

@@ -11,11 +11,41 @@ import logging
 import tempfile
 from pathlib import Path
 
-import groq
-
-from app.config import settings
+from app.services.groq_client import get_groq_client
 
 logger = logging.getLogger(__name__)
+
+# Whisper's verbose_json returns full language names ("hindi", "english"),
+# not ISO codes. Downstream (answer generation, gTTS) expects ISO codes,
+# so normalize here. Covers the languages Sahayak supports.
+_WHISPER_LANG_TO_ISO = {
+    "english": "en",
+    "hindi": "hi",
+    "bengali": "bn",
+    "tamil": "ta",
+    "telugu": "te",
+    "marathi": "mr",
+    "gujarati": "gu",
+    "kannada": "kn",
+    "malayalam": "ml",
+    "punjabi": "pa",
+    "urdu": "ur",
+    "nepali": "ne",
+    "sindhi": "sd",
+    "assamese": "as",
+}
+
+
+def _normalize_language(language: str) -> str:
+    """Map a Whisper language value to an ISO-639-1 code.
+
+    Accepts either a full name ("hindi") or an already-valid code ("hi");
+    falls back to 'en' for anything unrecognized.
+    """
+    lang = (language or "").strip().lower()
+    if len(lang) == 2:
+        return lang
+    return _WHISPER_LANG_TO_ISO.get(lang, "en")
 
 
 def transcribe_audio(
@@ -38,7 +68,7 @@ def transcribe_audio(
         - ``text``     : transcribed text
         - ``language`` : detected language code (e.g. 'en', 'hi')
     """
-    client = groq.Groq(api_key=settings.GROQ_API_KEY)
+    client = get_groq_client()
 
     # Write to a temp file because the Groq SDK expects a file-like object
     suffix = Path(filename).suffix or ".wav"
@@ -55,7 +85,7 @@ def transcribe_audio(
             )
 
         text = response.text.strip()
-        language = getattr(response, "language", "en") or "en"
+        language = _normalize_language(getattr(response, "language", "en") or "en")
 
         logger.info(
             f"Transcription complete: lang={language}, "

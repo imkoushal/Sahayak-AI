@@ -4,8 +4,8 @@ __pycache__/
 *.pyc
 *.pyo
 
-# Vector Store
-vector_store/
+# Vector store is intentionally COMMITTED (~300K): the Dockerfile bakes
+# it into the image, and Render builds straight from this repo.
 
 # Virtual environment
 venv/

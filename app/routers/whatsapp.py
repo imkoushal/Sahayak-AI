@@ -11,8 +11,10 @@ Works with Twilio's FREE WhatsApp Sandbox — no payment needed.
 from __future__ import annotations
 
 import logging
+from collections import OrderedDict
 
 from fastapi import APIRouter, Form, Request, Response
+from fastapi.concurrency import run_in_threadpool
 
 from app.config import settings
 from app.services.retrieval import retrieve_relevant_schemes
@@ -21,6 +23,19 @@ from app.services.answer_generation import generate_answer
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["WhatsApp"])
+
+# ── Per-sender answer cache (for the 'more' command) ─────────
+# When a reply is truncated, the full text is kept here so the user can
+# request the rest. Bounded LRU so memory can't grow unboundedly.
+_MAX_CACHED_SENDERS = 500
+_last_full_answer: OrderedDict[str, str] = OrderedDict()
+
+
+def _cache_full_answer(sender: str, answer: str) -> None:
+    _last_full_answer[sender] = answer
+    _last_full_answer.move_to_end(sender)
+    while len(_last_full_answer) > _MAX_CACHED_SENDERS:
+        _last_full_answer.popitem(last=False)
 
 
 async def _is_valid_twilio_request(request: Request) -> bool:
@@ -124,13 +139,16 @@ def _build_twiml_response(message: str) -> str:
     )
 
 
-def _truncate_for_whatsapp(text: str, max_len: int = 1500) -> str:
+def _truncate_for_whatsapp(text: str, max_len: int = 1500) -> tuple[str, bool]:
     """
     WhatsApp messages have a ~4096 char limit, but shorter is better
     for readability. Truncate gracefully at a sentence boundary.
+
+    Returns (text, was_truncated) so the caller can cache the full
+    answer and offer the 'more' command.
     """
     if len(text) <= max_len:
-        return text
+        return text, False
 
     # Try to cut at the last sentence boundary before max_len
     truncated = text[:max_len]
@@ -140,7 +158,10 @@ def _truncate_for_whatsapp(text: str, max_len: int = 1500) -> str:
     if last_period < max_len // 2:
         last_period = max_len  # Fallback: hard cut
 
-    return truncated[:last_period + 1] + "\n\n... (Reply 'more' for full details)"
+    return (
+        truncated[:last_period + 1] + "\n\n... (Reply 'more' for full details)",
+        True,
+    )
 
 
 @router.post(
@@ -197,6 +218,22 @@ async def whatsapp_webhook(
                 media_type="application/xml",
             )
 
+        # Handle 'more' — send the untruncated remainder of the last answer
+        if user_msg.lower() in ("more", "और", "aur"):
+            full = _last_full_answer.pop(sender, None)
+            if full:
+                # WhatsApp hard limit is ~4096 chars; stay safely under it.
+                reply = full[:4000]
+            else:
+                reply = (
+                    "There are no more details from your last question. "
+                    "Please ask me a new question about your situation."
+                )
+            return Response(
+                content=_build_twiml_response(reply),
+                media_type="application/xml",
+            )
+
         # Handle help/start commands
         if user_msg.lower() in ("hi", "hello", "help", "start", "menu", "namaste"):
             reply = (
@@ -222,7 +259,9 @@ async def whatsapp_webhook(
         logger.info(f"Detected language: {detected_lang}")
 
         # ── Retrieve relevant schemes ─────────────────────────
-        retrieved_chunks = retrieve_relevant_schemes(user_msg)
+        retrieved_chunks = await run_in_threadpool(
+            retrieve_relevant_schemes, user_msg
+        )
 
         if not retrieved_chunks:
             if detected_lang == "hi":
@@ -245,7 +284,8 @@ async def whatsapp_webhook(
             )
 
         # ── Generate answer ───────────────────────────────────
-        answer_text, matched_schemes = generate_answer(
+        answer_text, matched_schemes = await run_in_threadpool(
+            generate_answer,
             user_query=user_msg,
             retrieved_chunks=retrieved_chunks,
             language=detected_lang,
@@ -258,8 +298,12 @@ async def whatsapp_webhook(
         )
         formatted_reply = f"📋 *{scheme_header}*\n\n{answer_text}"
 
-        # Truncate if too long
-        formatted_reply = _truncate_for_whatsapp(formatted_reply)
+        # Truncate if too long; cache the full text so 'more' works
+        formatted_reply, was_truncated = _truncate_for_whatsapp(formatted_reply)
+        if was_truncated:
+            _cache_full_answer(sender, f"📋 *{scheme_header}*\n\n{answer_text}")
+        else:
+            _last_full_answer.pop(sender, None)
 
         logger.info(
             f"WhatsApp reply to {sender_name}: "

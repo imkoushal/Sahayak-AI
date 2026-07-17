@@ -29,6 +29,10 @@ logging.basicConfig(
 )
 logger = logging.getLogger("sahayak")
 
+# Single source of truth for the app version (was drifting between
+# the FastAPI app, /health, and the schema default).
+APP_VERSION = "0.5.0"
+
 
 # ── Lifespan (startup / shutdown) ─────────────────────────────
 @asynccontextmanager
@@ -57,17 +61,20 @@ app = FastAPI(
         "helps Indian citizens discover welfare schemes they qualify for "
         "using natural-language conversation."
     ),
-    version="0.1.0",
+    version=APP_VERSION,
     docs_url="/docs",
     redoc_url="/redoc",
     lifespan=lifespan,
 )
 
-# ── CORS (allow the React frontend in Phase 2) ───────────────
+# ── CORS ──────────────────────────────────────────────────────
+# Wildcard origins + credentials is an invalid combination per the CORS
+# spec (Starlette silently drops the credentials header). The API uses
+# no cookies, so credentials stay off; restrict origins via env if needed.
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],        # tighten in production
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -86,7 +93,7 @@ app.include_router(whatsapp.router)
     summary="Health check",
 )
 async def health() -> HealthResponse:
-    return HealthResponse(status="ok", version="0.4.0")
+    return HealthResponse(status="ok", version=APP_VERSION)
 
 
 # ── Frontend (Web Demo) ──────────────────────────────────────

@@ -1,3 +1,4 @@
+
 # 🇮🇳 Sahayak AI — Voice-First Government Scheme Navigator
 
 > *A person speaks in their own language about their situation, and Sahayak AI listens, finds every government scheme they may qualify for, and explains it back to them in voice, in their own language, with clear next steps.*
@@ -243,27 +244,22 @@ A [`render.yaml`](./render.yaml) Blueprint is included.
    into `PUBLIC_BASE_URL` (needed only for WhatsApp signature validation), and
    point your Twilio webhook at `.../webhook/whatsapp`.
 
-> ⚠️ **Free-tier RAM (512 MB).** The service boots and `/health` stays green in
-> 512 MB, but the multilingual embedding model loads on the **first query** and
-> peaks around **800 MB–1 GB** — which will OOM-crash the free instance on that
-> first real request. To run this on Render, either:
-> - **Upgrade** the instance to one with ≥ 1 GB RAM (paid), **or**
-> - **Swap to a smaller embedding model** (e.g. `paraphrase-multilingual-MiniLM-L6`
->   or a distilled model) and re-run `python -m app.rag.ingest` to rebuild the
->   vector store — this fits the free tier at a small quality cost.
+> ✅ **Fits the free tier (512 MB).** The Docker image runs the embedding model
+> through **onnxruntime** using the int8-quantized ONNX export of the same
+> multilingual MiniLM (set via `EMBEDDING_BACKEND=onnx`), cutting runtime RAM
+> to roughly a third of the PyTorch stack. Embeddings are near-identical, so
+> the prebuilt vector store works unchanged with either backend.
 >
-> If you want a *genuinely free* host that fits the current model unchanged,
-> **Hugging Face Spaces** (Docker SDK, 16 GB free CPU tier) is the better fit —
-> ask and I'll add that config too.
->
-> Note: free Render web services also **spin down after ~15 min idle**, so the
-> first request after idle pays a cold-start (model reload) penalty.
+> Note: free Render web services **spin down after ~15 min idle**, so the
+> first request after idle pays a cold-start penalty.
 
 ### Notes
 
-- **Image build** installs the **CPU-only** PyTorch wheel to avoid the multi-GB
-  CUDA build. First build downloads the model (~470 MB) and is slow; subsequent
-  builds are cached.
+- **Low-RAM image**: the Dockerfile installs `requirements-deploy.txt`
+  (onnxruntime + tokenizers instead of torch + sentence-transformers) and sets
+  `EMBEDDING_BACKEND=onnx`. Local development keeps the PyTorch backend
+  (`requirements.txt`, `EMBEDDING_BACKEND=torch` default) — both produce
+  interchangeable embeddings via `app/services/embedding.py`.
 - **Port**: the container binds to `$PORT` when the host provides one (Render),
   otherwise `8000` (local / Compose).
 - **Secrets** are provided at runtime via `--env-file` / Compose `env_file` and

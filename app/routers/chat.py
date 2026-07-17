@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 
 from fastapi import APIRouter, HTTPException
+from fastapi.concurrency import run_in_threadpool
 
 from app.models.schemas import ChatRequest, ChatResponse
 from app.services.retrieval import retrieve_relevant_schemes
@@ -39,8 +40,12 @@ async def chat(request: ChatRequest) -> ChatResponse:
     """
     try:
         # ── Step 1: Retrieve ──────────────────────────────────
+        # Embedding + LLM calls are synchronous (CPU/network bound), so run
+        # them in the threadpool to keep the event loop responsive.
         logger.info(f"Query received: {request.query[:100]}…")
-        retrieved_chunks = retrieve_relevant_schemes(request.query)
+        retrieved_chunks = await run_in_threadpool(
+            retrieve_relevant_schemes, request.query
+        )
 
         if not retrieved_chunks:
             return ChatResponse(
@@ -54,7 +59,8 @@ async def chat(request: ChatRequest) -> ChatResponse:
             )
 
         # ── Step 2: Generate answer ───────────────────────────
-        answer_text, matched_schemes = generate_answer(
+        answer_text, matched_schemes = await run_in_threadpool(
+            generate_answer,
             user_query=request.query,
             retrieved_chunks=retrieved_chunks,
             language=request.language,

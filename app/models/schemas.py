@@ -55,4 +55,4 @@ class SchemeDocument(BaseModel):
 
 class HealthResponse(BaseModel):
     status: str = "ok"
-    version: str = "0.3.0"
+    version: str

@@ -1,33 +1,23 @@
 """
 Sahayak AI — Retrieval Service
 
-Embeds a user query using sentence-transformers and retrieves
-the top-K most relevant scheme chunks from the vector store.
+Embeds a user query (via the backend-switchable embedding service)
+and retrieves the top-K most relevant scheme chunks from the
+vector store.
 """
 
 from __future__ import annotations
 
 import logging
 
-from sentence_transformers import SentenceTransformer
-
 from app.config import settings
 from app.rag.vector_store import VectorStore
+from app.services.embedding import embed_query
 
 logger = logging.getLogger(__name__)
 
-# ── Lazy-loaded singletons ────────────────────────────────────
-_model: SentenceTransformer | None = None
+# ── Lazy-loaded singleton ─────────────────────────────────────
 _store: VectorStore | None = None
-
-
-def _get_model() -> SentenceTransformer:
-    """Lazy-load the embedding model (first call downloads it)."""
-    global _model
-    if _model is None:
-        logger.info(f"Loading embedding model: {settings.EMBEDDING_MODEL}")
-        _model = SentenceTransformer(settings.EMBEDDING_MODEL)
-    return _model
 
 
 def _get_store() -> VectorStore:
@@ -42,6 +32,7 @@ def _get_store() -> VectorStore:
 def retrieve_relevant_schemes(
     query: str,
     top_k: int | None = None,
+    min_score: float | None = None,
 ) -> list[dict]:
     """
     Retrieve the most relevant scheme chunks for a user query.
@@ -52,6 +43,10 @@ def retrieve_relevant_schemes(
         The user's natural-language question.
     top_k : int, optional
         Number of results to return (default from config).
+    min_score : float, optional
+        Minimum cosine similarity for a result to be kept
+        (default from config). Filters out irrelevant matches so
+        off-topic queries return an empty list.
 
     Returns
     -------
@@ -61,14 +56,22 @@ def retrieve_relevant_schemes(
         - ``score``    : cosine similarity (higher = more relevant)
     """
     top_k = top_k or settings.RETRIEVAL_TOP_K
+    min_score = min_score if min_score is not None else settings.RETRIEVAL_MIN_SCORE
 
-    model = _get_model()
     store = _get_store()
 
     # Embed the query
-    query_embedding = model.encode(query, convert_to_numpy=True)
+    query_embedding = embed_query(query)
 
     # Search
     results = store.query(query_embedding=query_embedding, top_k=top_k)
 
-    return results
+    # Drop weak matches so the "no matching scheme" path can trigger
+    filtered = [r for r in results if r["score"] >= min_score]
+    if results and not filtered:
+        logger.info(
+            f"All {len(results)} results below min_score={min_score} "
+            f"(best={results[0]['score']:.3f}) — treating as no match"
+        )
+
+    return filtered

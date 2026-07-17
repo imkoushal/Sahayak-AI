@@ -9,8 +9,10 @@ Provides the /voice-chat endpoint:
 from __future__ import annotations
 
 import logging
+from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, UploadFile, File
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response
 
 from app.services.transcription import transcribe_audio
@@ -63,7 +65,10 @@ async def voice_chat(
         )
 
         # ── 2. Transcribe ─────────────────────────────────────
-        transcription = transcribe_audio(
+        # Sync network/CPU-bound calls below run in the threadpool so a
+        # slow Whisper/LLM/gTTS round-trip doesn't block the event loop.
+        transcription = await run_in_threadpool(
+            transcribe_audio,
             audio_data=audio_data,
             filename=audio.filename or "audio.webm",
         )
@@ -79,7 +84,9 @@ async def voice_chat(
         logger.info(f"Transcribed ({detected_lang}): {user_text[:100]}...")
 
         # ── 3. Retrieve relevant schemes ──────────────────────
-        retrieved_chunks = retrieve_relevant_schemes(user_text)
+        retrieved_chunks = await run_in_threadpool(
+            retrieve_relevant_schemes, user_text
+        )
 
         if not retrieved_chunks:
             answer_text = (
@@ -91,7 +98,8 @@ async def voice_chat(
             matched_schemes = []
         else:
             # ── 4. Generate answer ────────────────────────────
-            answer_text, matched_schemes = generate_answer(
+            answer_text, matched_schemes = await run_in_threadpool(
+                generate_answer,
                 user_query=user_text,
                 retrieved_chunks=retrieved_chunks,
                 language=detected_lang,
@@ -100,20 +108,23 @@ async def voice_chat(
         logger.info(f"Matched schemes: {matched_schemes}")
 
         # ── 5. Synthesize speech ──────────────────────────────
-        audio_response = synthesize_speech(
+        audio_response = await run_in_threadpool(
+            synthesize_speech,
             text=answer_text,
             language=detected_lang,
         )
 
-        # Return audio with metadata in headers
+        # Return audio with metadata in headers.
+        # HTTP headers must be latin-1, so non-ASCII text (Hindi, Tamil, …)
+        # is percent-encoded; clients decode with decodeURIComponent().
         return Response(
             content=audio_response,
             media_type="audio/mpeg",
             headers={
-                "X-Transcript-Input": user_text[:500],
-                "X-Transcript-Output": answer_text[:500],
+                "X-Transcript-Input": quote(user_text[:500], safe=""),
+                "X-Transcript-Output": quote(answer_text[:500], safe=""),
                 "X-Detected-Language": detected_lang,
-                "X-Matched-Schemes": ", ".join(matched_schemes),
+                "X-Matched-Schemes": quote(", ".join(matched_schemes), safe=""),
                 "Access-Control-Expose-Headers": (
                     "X-Transcript-Input, X-Transcript-Output, "
                     "X-Detected-Language, X-Matched-Schemes"
@@ -161,7 +172,8 @@ async def voice_chat_json(
             raise HTTPException(status_code=400, detail="Empty audio file.")
 
         # Transcribe
-        transcription = transcribe_audio(
+        transcription = await run_in_threadpool(
+            transcribe_audio,
             audio_data=audio_data,
             filename=audio.filename or "audio.webm",
         )
@@ -175,7 +187,9 @@ async def voice_chat_json(
             )
 
         # Retrieve
-        retrieved_chunks = retrieve_relevant_schemes(user_text)
+        retrieved_chunks = await run_in_threadpool(
+            retrieve_relevant_schemes, user_text
+        )
 
         if not retrieved_chunks:
             return {
@@ -189,7 +203,8 @@ async def voice_chat_json(
             }
 
         # Generate
-        answer_text, matched_schemes = generate_answer(
+        answer_text, matched_schemes = await run_in_threadpool(
+            generate_answer,
             user_query=user_text,
             retrieved_chunks=retrieved_chunks,
             language=detected_lang,

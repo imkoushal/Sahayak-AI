@@ -12,9 +12,8 @@ from __future__ import annotations
 
 import logging
 
-import groq
-
 from app.config import settings
+from app.services.groq_client import get_groq_client
 
 logger = logging.getLogger(__name__)
 
@@ -139,7 +138,7 @@ def generate_answer(
     )
 
     # ── Call Groq API ───────────────────────────────────────
-    client = groq.Groq(api_key=settings.GROQ_API_KEY)
+    client = get_groq_client()
 
     response = client.chat.completions.create(
         model=settings.LLM_MODEL,

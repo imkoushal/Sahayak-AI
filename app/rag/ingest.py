@@ -16,13 +16,11 @@ import json
 import sys
 from pathlib import Path
 
-import numpy as np
-from sentence_transformers import SentenceTransformer
-
 from app.config import settings
 from app.models.schemas import SchemeDocument
 from app.rag.chunking import chunk_scheme
 from app.rag.vector_store import VectorStore
+from app.services.embedding import embed_texts
 
 
 def load_scheme_files(data_dir: Path | None = None) -> list[SchemeDocument]:
@@ -80,10 +78,8 @@ def ingest(data_dir: Path | None = None) -> None:
 
     # ── 3. Embed ──────────────────────────────────────────────
     print(f"[3/4] Generating embeddings with {settings.EMBEDDING_MODEL} …")
-    model = SentenceTransformer(settings.EMBEDDING_MODEL)
-
     texts = [c["text"] for c in all_chunks]
-    embeddings = model.encode(texts, show_progress_bar=True, convert_to_numpy=True)
+    embeddings = embed_texts(texts, show_progress_bar=True)
     print(f"       Embedding shape: {embeddings.shape}\n")
 
     # ── 4. Store ──────────────────────────────────────────────
