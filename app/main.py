@@ -39,7 +39,7 @@ APP_VERSION = "0.5.0"
 async def lifespan(app: FastAPI):
     # Startup
     logger.info("╔═══════════════════════════════════════════════╗")
-    logger.info("║  SAHAYAK AI — Phase 4 (WhatsApp + Voice + RAG) ║")
+    logger.info("║  SAHAYAK AI — Phase 5 (Deploy + 32 Schemes)     ║")
     logger.info("║  Voice-First Government Scheme Navigator      ║")
     logger.info("╚═══════════════════════════════════════════════╝")
     logger.info(f"  Environment : {settings.APP_ENV}")
