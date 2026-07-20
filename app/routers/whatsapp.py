@@ -86,37 +86,43 @@ async def _is_valid_twilio_request(request: Request) -> bool:
 
 def _detect_language_from_text(text: str) -> str:
     """
-    Simple heuristic to detect if text is Hindi or English
-    based on Unicode character ranges. Falls back to 'en'.
+    Heuristic language detection based on Unicode character ranges.
+
+    Counts characters in each Indic script block and picks the
+    dominant one (must exceed 30% of alphabetic chars).  Falls back
+    to 'en' when no Indic script is dominant.
     """
-    hindi_chars = 0
+    # Unicode block → language code
+    _SCRIPT_RANGES: list[tuple[int, int, str]] = [
+        (0x0900, 0x097F, "hi"),  # Devanagari (Hindi/Marathi)
+        (0x0980, 0x09FF, "bn"),  # Bengali
+        (0x0A00, 0x0A7F, "pa"),  # Gurmukhi (Punjabi)
+        (0x0A80, 0x0AFF, "gu"),  # Gujarati
+        (0x0B80, 0x0BFF, "ta"),  # Tamil
+        (0x0C00, 0x0C7F, "te"),  # Telugu
+    ]
+
+    counts: dict[str, int] = {}
     total_alpha = 0
 
     for ch in text:
+        if not ch.isalpha():
+            continue
+        total_alpha += 1
         cp = ord(ch)
-        if ch.isalpha():
-            total_alpha += 1
-            # Devanagari Unicode block: 0x0900 - 0x097F
-            if 0x0900 <= cp <= 0x097F:
-                hindi_chars += 1
-            # Bengali: 0x0980 - 0x09FF
-            elif 0x0980 <= cp <= 0x09FF:
-                return "bn"
-            # Tamil: 0x0B80 - 0x0BFF
-            elif 0x0B80 <= cp <= 0x0BFF:
-                return "ta"
-            # Telugu: 0x0C00 - 0x0C7F
-            elif 0x0C00 <= cp <= 0x0C7F:
-                return "te"
-            # Gujarati: 0x0A80 - 0x0AFF
-            elif 0x0A80 <= cp <= 0x0AFF:
-                return "gu"
-            # Gurmukhi (Punjabi): 0x0A00 - 0x0A7F
-            elif 0x0A00 <= cp <= 0x0A7F:
-                return "pa"
+        for low, high, lang in _SCRIPT_RANGES:
+            if low <= cp <= high:
+                counts[lang] = counts.get(lang, 0) + 1
+                break
 
-    if total_alpha > 0 and (hindi_chars / total_alpha) > 0.3:
-        return "hi"
+    if total_alpha == 0:
+        return "en"
+
+    # Pick the script with the most characters
+    if counts:
+        best_lang = max(counts, key=counts.get)
+        if counts[best_lang] / total_alpha > 0.3:
+            return best_lang
 
     return "en"
 
